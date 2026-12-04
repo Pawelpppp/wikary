@@ -14,6 +14,8 @@ from urllib.parse import urlparse
 
 import pytest
 
+from wikary import SCORES_HOST, install_scores_mock
+
 REPO = Path(__file__).resolve().parent.parent
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
 ALLOWED_EXTRA_HOSTS = {"cdn.jsdelivr.net"}
@@ -67,11 +69,20 @@ def attach_guard(page, errors, base_url):
 
     def on_console(msg):
         if msg.type == "error":
-            errors.append(f"console.error: {msg.text}")
+            t = msg.text or ""
+            # Chrome loguje 4xx/5xx jako "Failed to load resource" bez hosta; odpowiedzi tablicy i tak nie liczymy w on_response
+            if t.startswith("Failed to load resource:"):
+                return
+            errors.append(f"console.error: {t}")
 
     page.on("console", on_console)
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-    page.on("response", lambda r: errors.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 else None)
+    def on_response(r):
+        if urlparse(r.url).hostname == SCORES_HOST:
+            return                                      # 4xx/5xx tablicy obsłużone w grze (test timeout/400 je sprawdza)
+        if r.status >= 400:
+            errors.append(f"HTTP {r.status}: {r.url}")
+    page.on("response", on_response)
 
     def route(rt):
         u = urlparse(rt.request.url)
@@ -82,8 +93,8 @@ def attach_guard(page, errors, base_url):
             rt.abort()
 
     page.route("**/*", route)
-    # tablica wyników tylko lokalnie - czyścimy ją przed startem gry
-    page.add_init_script("try { if (!sessionStorage.getItem('__wk_clean')) { localStorage.removeItem('wikary_leaderboard'); localStorage.removeItem('wikary_last_nick'); sessionStorage.setItem('__wk_clean', '1'); } } catch (e) {}")
+    install_scores_mock(page)                           # nigdy nie wołamy produkcyjnego API (GET/POST mock)
+    page.add_init_script("try { if (!sessionStorage.getItem('__wk_clean')) { localStorage.removeItem('wikary_last_nick'); sessionStorage.setItem('__wk_clean', '1'); } } catch (e) {}")
 
 
 @pytest.fixture(autouse=True)

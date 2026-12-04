@@ -1,32 +1,98 @@
 'use strict';
-/* Tablica wyników: tylko lokalnie (localStorage, klucz wikary_leaderboard, max 20).
-   TODO: wspólna tablica na Azure w nowej, osobnej tabeli (nie tej z Fibi Run). */
+/* Wspólna tablica wyników (GET/POST CFG.leaderboard.url, zawsze ?game=wikary).
+   Wzorzec jak w Fibi Run: po wpisaniu nicku POST, potem GET top 20; przy błędzie sieci
+   albo przekroczeniu timeoutMs gra nie wisi (AbortController) i pokazuje komunikat.
+   Ostatni nick zostaje w localStorage (wikary_last_nick). */
 const Leaderboard = (function () {
-    const KEY = 'wikary_leaderboard', NICK_KEY = 'wikary_last_nick', MAX = 20, NICK_MAX = 12;
-    const cmp = (a, b) => (b.score - a.score) || (a.time - b.time) || (a.date - b.date);
-    const sanitize = (s) => String(s || '').toLocaleUpperCase('pl-PL').replace(/[^A-Z0-9ĄĆĘŁŃÓŚŹŻ \-]/g, '').slice(0, NICK_MAX);
-    function load() {
-        try {
-            const a = JSON.parse(localStorage.getItem(KEY) || '[]');
-            if (!Array.isArray(a)) return [];
-            return a.filter(e => e && typeof e.score === 'number' && typeof e.time === 'number')
-                .map(e => ({ nick: sanitize(e.nick) || '???', score: e.score | 0, time: e.time | 0, date: e.date || 0,
-                    diff: (typeof CFG !== 'undefined' && CFG.difficulty.levels[e.diff]) ? e.diff : '' }))   // stare wpisy: bez trudności
-                .sort(cmp).slice(0, MAX);
-        } catch (e) { return []; }
+    const NICK_KEY = 'wikary_last_nick';
+    const cfg = () => (typeof CFG !== 'undefined' && CFG.leaderboard) ? CFG.leaderboard : {};
+    const MAX = () => cfg().max || 20;
+    const NICK_MAX = () => cfg().nickMax || 12;
+
+    const sanitize = (s) => String(s || '').toLocaleUpperCase('pl-PL').replace(/[^A-Z0-9ĄĆĘŁŃÓŚŹŻ \-]/g, '').slice(0, NICK_MAX());
+
+    function lastNick() { try { return sanitize(localStorage.getItem(NICK_KEY) || ''); } catch (e) { return ''; } }
+    function rememberNick(n) { try { localStorage.setItem(NICK_KEY, n); } catch (e) { /* tryb prywatny */ } }
+
+    function fmt(sec) { sec = Math.max(0, sec | 0); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); }
+    function fmtMs(ms) { return fmt((Number(ms) || 0) / 1000); }
+
+    function clampScore(n) {
+        const C = cfg(), v = Math.floor(Number(n));
+        if (!Number.isFinite(v)) return C.scoreMin || 0;
+        return Math.max(C.scoreMin || 0, Math.min(C.scoreMax || 1000000, v));
     }
-    function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX))); } catch (e) { /* tryb prywatny */ } }
+    function clampTime(ms) {
+        const C = cfg(), v = Math.floor(Number(ms));
+        const lo = C.timeMinMs || 1000, hi = C.timeMaxMs || 86400000;
+        if (!Number.isFinite(v)) return lo;
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** ładunek POST: nick 1–12, score i time_ms w zakresie API */
+    function pack(nick, score, timeMs) {
+        return { nick: (sanitize(nick).trim() || 'KSIĄDZ'), score: clampScore(score), time_ms: clampTime(timeMs) };
+    }
+
+    function sort(rows) {
+        return (rows || []).slice().sort((a, b) => (b.score - a.score) || (a.time_ms - b.time_ms)).slice(0, MAX());
+    }
+
+    function parseRow(e) {
+        if (!e) return null;
+        const nick = sanitize(e.nick).trim();
+        const score = Math.floor(Number(e.score)), time_ms = Math.floor(Number(e.time_ms));
+        if (!nick || !Number.isFinite(score) || !Number.isFinite(time_ms)) return null;
+        return { nick, score, time_ms, created_at: e.created_at || '' };
+    }
+
+    function parseList(raw) {
+        return sort((Array.isArray(raw) ? raw : []).map(parseRow).filter(Boolean));
+    }
+
+    function highlightIndex(rows, entry) {
+        if (!entry) return -1;
+        return rows.findIndex(e => e.nick === entry.nick && e.score === entry.score && e.time_ms === entry.time_ms);
+    }
+
+    /** zawsze dopina ?game=wikary (bez tego API zapisuje wynik w Fibi Run) */
+    function scoresUrl() {
+        const u = new URL(cfg().url, (typeof location !== 'undefined') ? location.href : 'http://localhost/');
+        if (u.searchParams.get('game') !== 'wikary') u.searchParams.set('game', 'wikary');
+        return u.toString();
+    }
+
+    function request(method, body) {
+        const C = cfg(), ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), C.timeoutMs || 5000);
+        const opt = { method: method, headers: { Accept: 'application/json' }, signal: ctrl.signal };
+        if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+        return fetch(scoresUrl(), opt).finally(() => clearTimeout(t));
+    }
+
+    function list() {
+        return request('GET').then(r => {
+            if (!r.ok) { const err = new Error('http'); err.status = r.status; throw err; }
+            return r.json();
+        }).then(raw => ({ rows: parseList(raw), error: null }))
+          .catch(() => ({ rows: [], error: 'net' }));
+    }
+
+    function submit(entry) {
+        const e = pack(entry && entry.nick, entry && entry.score, entry && entry.time_ms);
+        rememberNick(e.nick);
+        return request('POST', e).then(r => {
+            if (r.status === 201 || r.ok) return list().then(res => Object.assign({ posted: e }, res));
+            const err = new Error('http'); err.status = r.status; throw err;
+        }).then(res => res.posted ? res : Object.assign({ posted: e }, res))
+          .catch((err) => list().then(res => Object.assign({}, res, {
+              posted: e, error: (err && err.status === 400) ? 'save' : 'net',
+          })));
+    }
+
     return {
-        MAX, NICK_MAX, sanitize, load,
-        /** dodaje wynik; zwraca pozycję (0..19) albo -1, gdy nie wszedł do 20 */
-        add(nick, score, timeSec, diff) {
-            const entry = { nick: sanitize(nick).trim() || 'KSIĄDZ', score: score | 0, time: timeSec | 0, date: Date.now(), diff: diff || '' };
-            const list = load(); list.push(entry); list.sort(cmp);
-            const top = list.slice(0, MAX); save(top);
-            try { localStorage.setItem(NICK_KEY, entry.nick); } catch (e) { /* ok */ }
-            return top.indexOf(entry);
-        },
-        lastNick() { try { return sanitize(localStorage.getItem(NICK_KEY) || ''); } catch (e) { return ''; } },
-        fmt(sec) { sec = Math.max(0, sec | 0); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); },
+        get MAX() { return MAX(); },
+        get NICK_MAX() { return NICK_MAX(); },
+        sanitize, lastNick, rememberNick, fmt, fmtMs, clampScore, clampTime, pack, sort, parseList, highlightIndex, scoresUrl, list, submit,
     };
 })();

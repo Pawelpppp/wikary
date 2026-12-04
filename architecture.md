@@ -17,7 +17,7 @@
 - `IntroScene` rozpoczyna nową rozgrywkę i przechodzi do `LevelScene`.
 - `LevelScene` obsługuje podstawową rozgrywkę; rozszerzenia w `src/level2.js`, `src/level3.js` `src/level4.js` i `src/level5.js` dodają mechaniki, wrogów i bossów dla kolejnych poziomów.
 - Po Level 1 gracz przechodzi przez `ChurchScene`; podsumowania poziomów i dialogi prowadzą do następnych etapów.
-- `NickScene` zapisuje wynik, a `ScoresScene` wyświetla lokalną tablicę wyników.
+- `NickScene` zbiera nick i przekazuje wynik do `ScoresScene`, która zapisuje go na wspólnej tablicy (POST) i pokazuje top 20 (GET).
 
 Większość poziomów korzysta z tej samej sceny `Level` i wspólnego silnika rozgrywki. `src/levels.js` dostarcza dane poziomu, a klasa sceny dobiera zachowanie na podstawie jego konfiguracji, w tym kierunek ruchu, teren, fale wrogów i walkę z bossem.
 
@@ -35,7 +35,7 @@ Dźwięk generuje `src/audio.js` przez Web Audio; pliki audio nie są częścią
 
 Sterowanie klawiaturą i dotykiem jest obsługiwane w scenach oraz wspólnych narzędziach UI. `src/orientation.js` wykrywa pionową orientację urządzeń dotykowych, wstrzymuje grę i pokazuje komunikat o obróceniu telefonu. Szczegóły sterowania i ustawień znajdują się w README.
 
-`src/leaderboard.js` przechowuje maksymalnie 20 wyników w `localStorage` pod kluczem `wikary_leaderboard`; ostatni nick jest zapisywany osobno. Projekt nie korzysta obecnie z backendu tablicy wyników.
+`src/leaderboard.js` woła wspólne API (`CFG.leaderboard.url`, zawsze `?game=wikary`): POST wyniku, GET top 20, timeout przez `AbortController`. Ostatni nick zostaje w `localStorage` (`wikary_last_nick`). Przy błędzie sieci scena wyników pokazuje komunikat i pozwala wrócić; gra nie wisi.
 
 ## Testy i publikacja
 

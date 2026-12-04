@@ -1,5 +1,5 @@
 'use strict';
-/* Wpisywanie nicku po GAME OVER / wygranej -> zapis lokalny -> HIGH SCORES. */
+/* Wpisywanie nicku po GAME OVER / wygranej -> POST wyniku -> HIGH SCORES (GET top 20). */
 class NickScene extends Phaser.Scene {
     constructor() { super('Nick'); }
     create(data) {
@@ -52,8 +52,8 @@ class NickScene extends Phaser.Scene {
     save() {
         if (this.saved) return; this.saved = true;
         WikaryAudio.sfx('select');
-        const pos = Leaderboard.add(this.nick, GS.score, Math.floor(GS.timeMs / 1000), GS.difficulty);
-        this.scene.start('Scores', { highlight: pos });
+        const entry = Leaderboard.pack(this.nick, GS.score, GS.timeMs);
+        this.scene.start('Scores', { submit: entry });
     }
     skip() {
         if (this.saved) return; this.saved = true;

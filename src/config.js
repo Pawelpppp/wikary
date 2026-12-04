@@ -46,6 +46,17 @@ const CFG = {
         startEvent: { path: 'start-gry', title: 'Start gry' },
     },
 
+    leaderboard: {                  // wspólna tablica (Azure); zawsze ?game=wikary (bez tego wynik idzie do Fibi Run)
+        url: 'https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/scores?game=wikary',
+        timeoutMs: 5000,            // AbortController: po tym czasie 'Brak połączenia z tablicą wyników'
+        max: 20,
+        nickMax: 12,
+        scoreMin: 0, scoreMax: 1000000,
+        timeMinMs: 1000, timeMaxMs: 86400000,   // API odrzuca czas poza tym zakresem — clamp przed wysyłką
+        errorNet: 'Brak połączenia z tablicą wyników',
+        errorSave: 'Nie udało się zapisać wyniku',
+    },
+
     difficulty: {                   // wybór przed nową grą (ekran po tytule); ostatni wybór w localStorage
         default: 'normal', storageKey: 'wikary_difficulty',
         order: ['easy', 'normal', 'hard'],

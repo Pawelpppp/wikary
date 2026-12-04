@@ -3,6 +3,9 @@ import json
 import time
 
 from pathlib import Path
+from urllib.parse import urlparse
+
+SCORES_HOST = "fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net"
 
 W, H = 568, 320
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -111,8 +114,66 @@ def drown_once(page):
     time.sleep(0.6)
 
 
+def install_scores_mock(page, rows=None, post_status=201, get_status=200, delay_ms=0):
+    """Mock produkcyjnego API tablicy (page.route). Zapisuje wywołania w page.wikary_scores.
+    Nigdy nie przepuszcza prawdziwego GET/POST. CORS nagłówki, żeby fetch z 127.0.0.1 przeszedł."""
+    st = {"rows": list(rows or []), "posts": [], "gets": [], "post_status": post_status,
+          "get_status": get_status, "delay_ms": delay_ms}
+    page.wikary_scores = st
+    cors = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    }
+
+    def handle(route):
+        req = route.request
+        if urlparse(req.url).hostname != SCORES_HOST:
+            route.fallback()
+            return
+        if st["delay_ms"]:
+            time.sleep(st["delay_ms"] / 1000)
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors)
+            return
+        if req.method == "GET":
+            st["gets"].append(req.url)
+            if st["get_status"] != 200:
+                route.fulfill(status=st["get_status"], headers=cors, body="error")
+                return
+            ranked = sorted(st["rows"], key=lambda e: (-int(e["score"]), int(e["time_ms"])))[:20]
+            route.fulfill(status=200, headers={**cors, "Content-Type": "application/json"},
+                          body=json.dumps(ranked, ensure_ascii=False))
+            return
+        if req.method == "POST":
+            st["posts"].append({"url": req.url, "body": req.post_data, "headers": req.headers})
+            if st["post_status"] != 201:
+                route.fulfill(status=st["post_status"], headers={**cors, "Content-Type": "text/plain"},
+                              body="Invalid data")
+                return
+            try:
+                body = json.loads(req.post_data or "{}")
+            except Exception:
+                route.fulfill(status=400, headers={**cors, "Content-Type": "text/plain"}, body="Bad JSON")
+                return
+            st["rows"].append({"nick": body.get("nick"), "score": body.get("score"),
+                               "time_ms": body.get("time_ms"), "created_at": "2026-12-04T15:00:00Z"})
+            route.fulfill(status=201, headers=cors, body="")
+            return
+        route.fulfill(status=405, headers=cors, body="")
+
+    page.route(f"**/{SCORES_HOST}/**", handle)
+    return st
+
+
+def scores_log(page):
+    return getattr(page, "wikary_scores", {"rows": [], "posts": [], "gets": []})
+
+
 def leaderboard(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wikary_leaderboard') || '[]')")
+    """Aktualna tablica z mocka (testy nigdy nie czytają produkcyjnego API)."""
+    st = scores_log(page)
+    return sorted(st["rows"], key=lambda e: (-int(e["score"]), int(e["time_ms"])))[:20]
 
 
 def type_nick(page, text):

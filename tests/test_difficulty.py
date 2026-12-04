@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from wikary import choose_difficulty, game_xy, open_game, tap_difficulty, wait_js, wait_scene
+from wikary import choose_difficulty, game_xy, leaderboard, open_game, scores_log, tap_difficulty, wait_js, wait_scene
 
 PROFILES = {"easy": (5, 0.8, -1, 0.75, True), "normal": (3, 1.0, 0, 1.0, True), "hard": (2, 1.2, 1, 1.25, False)}
 
@@ -95,11 +95,12 @@ def test_hard_no_retry_nick_and_scores_show_difficulty(game):
     game.keyboard.type("HARDY")
     game.keyboard.press("Enter")
     assert wait_scene(game, "Scores", 5)
-    lb = game.evaluate("JSON.parse(localStorage.getItem('wikary_leaderboard'))")
-    assert lb[0]["diff"] == "hard" and lb[0]["score"] == 4321, lb
+    wait_js(game, "!__wikary.game.scene.getScene('Scores').wait", 3)
+    lb = leaderboard(game)
+    assert lb[0]["nick"] == "HARDY" and lb[0]["score"] == 4321, lb
+    assert "game=wikary" in scores_log(game)["posts"][0]["url"]
     lines = game.evaluate("__wikary.game.scene.getScene('Scores').children.list.filter(o=>o.type==='Text').map(o=>o.text)")
-    assert any(l.startswith(" 1 HARDY") and l.rstrip().endswith(" T") for l in lines), lines
-    assert any("TR." in l for l in lines)
+    assert any(l.startswith(" 1 HARDY") and "4321" in l for l in lines), lines
 
 
 def test_easy_retry_keeps_difficulty_and_lives(game):
@@ -111,9 +112,10 @@ def test_easy_retry_keeps_difficulty_and_lives(game):
     assert game.evaluate("[__wikary.GS.difficulty, __wikary.GS.lives]") == ["easy", 5]
 
 
-def test_old_leaderboard_entries_without_difficulty(game):
-    game.evaluate("localStorage.setItem('wikary_leaderboard', JSON.stringify([{nick:'STARY', score:10, time:5, date:1}]))")
+def test_scores_show_row_from_api(game):
+    game.wikary_scores["rows"] = [{"nick": "STARY", "score": 10, "time_ms": 5000, "created_at": "2026-01-01T00:00:00Z"}]
     game.evaluate("__wikary.startScene('Scores')")
     assert wait_scene(game, "Scores", 5)
+    wait_js(game, "!__wikary.game.scene.getScene('Scores').wait", 3)
     lines = game.evaluate("__wikary.game.scene.getScene('Scores').children.list.filter(o=>o.type==='Text').map(o=>o.text)")
-    assert any(l.startswith(" 1 STARY") and l.rstrip().endswith("-") for l in lines), lines
+    assert any(l.startswith(" 1 STARY") and "10" in l and "00:05" in l for l in lines), lines

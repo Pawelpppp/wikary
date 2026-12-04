@@ -65,7 +65,7 @@ Niewidoczne statystyki odwiedzin (issue #2). Używamy GoatCountera: jest darmowy
 
 ## Status (co już działa)
 - ✅ Ekran tytułowy: złoty migoczący tytuł, kościół, mrugająca twarz Kamila, rząd świeczek, START NEW GAME / HIGH SCORES, wersja, M i F.
-- ✅ HIGH SCORES: 20 wyników w dwóch kolumnach, wpisywanie nicku po GAME OVER i po wygranej (na telefonie systemowe okienko).
+- ✅ HIGH SCORES: wspólna tablica (GET/POST `?game=wikary`), 20 wyników w dwóch kolumnach, wpisywanie nicku po GAME OVER i po wygranej (na telefonie systemowe okienko); przy braku sieci komunikat i powrót bez zawieszenia gry.
 - ✅ Intro: modlitwa od tyłu, zbliżenie na twarz, telefon, rozmowa z proboszczem, wybiegnięcie z domu.
 - ✅ Level 1 „Droga na plebanię”: auto-scroll, podpowiedzi, płotki, kosze na śmieci i kałuże, rzeka tylko z saltem (wpadnięcie = -1 życie i powrót przed rzekę), krzyż z piorunem i przyciemnieniem, rzut krzyżem, psy, wilki, nietoperze, pająki, diamenciki, pioruny (przyspieszenie), kościół i podsumowanie.
 - ✅ Grom z Nieba (ultimate) i HUD: życia, punkty, czas, pasek ataku specjalnego.
@@ -79,7 +79,7 @@ Niewidoczne statystyki odwiedzin (issue #2). Używamy GoatCountera: jest darmowy
 - ✅ Level 3 „Noc duchów”: noc, mgła i księżyc, duszki / fantomy / upiory (ogień na nie nie działa), błogosławieństwo (X), obrona drzwi kościoła z proboszczem (3 fale, pasek drzwi), boss kościelny Rafał, egzorcyzm, Czerwony Diabeł wychodzi z Rafała i ucieka na bagna, świt z dzwonami, proboszcz wysyła Kamila do Level 4.
 - ✅ Level 4 „Bagna”: zmierzch i zielona mgła, bagienne doły (wpadnięcie = -1 życie), lilie wodne i pływające pnie, komary (małe roje i duże z żądłem), żaby z językiem, bagienne stwory spod ziemi, święcona woda (aura na komary), chata Adriana na palach, boss czarnoksiężnik Adrian (kule, roje, teleport, 3 fazy, pasek), czerwony ekran i diabeł spod ziemi, auto Adriana, „CIĄG DALSZY: LEVEL 5 – JAZDA SAMOCHODEM WKRÓTCE” i wpisanie nicku. Adrian ma finalną grafikę (sprite'y idle/talk/cast/hurt/defeated, czar, portrety).
 - ✅ Level 5 „Bernard” (Solniczki): jazda, filmowe intro, walka z Benkiem matematykiem i zadania na czas (opis niżej).
-- ⏳ Następne: grafiki paczki 2 dla Level 5, kolejne poziomy, wspólna tablica na Azure.
+- ⏳ Następne: kolejne poziomy.
 
 **Debug:** `?debug=1` na ekranie tytułowym: 1 = Level 1, 2 = kościół, 3 = Level 2, 4 = Level 2 tuż przed Hansem, 5 = Level 3, 6 = Level 3 obrona kościoła, 7 = Level 3 od razu Rafał, 8 = Level 4, 9 = Level 4 tuż przed chatą Adriana (także `?debug=1&level=2` / `level=3` / `level=4`). W konsoli: `__wikary.startL4('boss')`, `__wikary.adrian()`, `__wikary.devil()`.
 
@@ -116,9 +116,9 @@ Działa jak w Fibi Run:
 - Po **GAME OVER** i po **wygranej** gracz wpisuje **nick** (maks. 12 znaków: wielkie litery, cyfry, spacja, myślnik, polskie znaki).
 - Zapis: nick, **łączna liczba punktów** i **czas od START** do końca gry (`mm:ss`). Licznik czasu widać w HUD.
 - Sortowanie: więcej punktów, a przy remisie krótszy czas.
-- Tablicę otwiera przycisk **HIGH SCORES** z ekranu tytułowego (ranga, nick, punkty, czas).
-- Na razie wyniki są zapisywane **lokalnie** (`localStorage`, klucz `wikary_leaderboard`, do 20 wyników).
-- **TODO:** wspólna tablica dla wszystkich graczy na **Azure**, w **nowej, osobnej tabeli** (nie tej z Fibi Run). Lokalny zapis zostaje jako zapas, gdy API nie odpowiada. W testach API zawsze mockowane.
+- Tablicę otwiera przycisk **HIGH SCORES** z ekranu tytułowego (ranga, nick, punkty, czas `mm:ss`). Twój świeżo zapisany wynik jest podświetlony.
+- Wyniki idą na **wspólną tablicę** (Azure Function, ten sam host co Fibi Run, ale **zawsze** z `?game=wikary` — bez tego wynik wpada do Fibi Run). Po zapisaniu nicku gra robi POST `{nick, score, time_ms}`, potem GET i pokazuje 20 najlepszych (więcej punktów, przy remisie krótszy czas). Ostatni nick zostaje w `localStorage` (`wikary_last_nick`).
+- Adres i limit czasu (5 s, `AbortController`) są w `CFG.leaderboard` (`url`, `timeoutMs`). Gdy API nie odpowiada, jest za wolne albo zwraca błąd, widać **„Brak połączenia z tablicą wyników”** (przy odrzuceniu zapisu: **„Nie udało się zapisać wyniku”**); zawsze można wrócić Enterem / Esc / dotknięciem. W testach API jest zawsze mockowane, bez wywołań produkcyjnych.
 
 ## Początek gry
 
