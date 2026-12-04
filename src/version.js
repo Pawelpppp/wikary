@@ -1,1 +1,1 @@
-window.WIKARY_VERSION = '1.52';
+window.WIKARY_VERSION = '1.53';

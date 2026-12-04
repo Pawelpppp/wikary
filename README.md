@@ -118,7 +118,7 @@ Działa jak w Fibi Run:
 - Sortowanie: więcej punktów, a przy remisie krótszy czas.
 - Tablicę otwiera przycisk **HIGH SCORES** z ekranu tytułowego (ranga, nick, punkty, czas `mm:ss`). Twój świeżo zapisany wynik jest podświetlony.
 - Wyniki idą na **wspólną tablicę** (Azure Function, ten sam host co Fibi Run, ale **zawsze** z `?game=wikary` — bez tego wynik wpada do Fibi Run). Po zapisaniu nicku gra robi POST `{nick, score, time_ms}`, potem GET i pokazuje 20 najlepszych (więcej punktów, przy remisie krótszy czas). Ostatni nick zostaje w `localStorage` (`wikary_last_nick`).
-- Adres i limit czasu (5 s, `AbortController`) są w `CFG.leaderboard` (`url`, `timeoutMs`). Gdy API nie odpowiada, jest za wolne albo zwraca błąd, widać **„Brak połączenia z tablicą wyników”** (przy odrzuceniu zapisu: **„Nie udało się zapisać wyniku”**); zawsze można wrócić Enterem / Esc / dotknięciem. W testach API jest zawsze mockowane, bez wywołań produkcyjnych.
+- Adres i limity czasu są w `CFG.leaderboard` (`url`, `healthUrl`, `getTimeoutMs` / `postTimeoutMs` = 20 s, `AbortController`). Przy starcie gry idzie w tle rozgrzewkowy GET na `healthUrl` (budzi śpiące Azure SQL, nie blokuje ładowania, błędy są po cichu). Zapis przy HTTP 500 albo błędzie sieci jest ponawiany raz (przy 400 nie). Widać **„Zapisywanie…”**; gdy API nie odpowiada — **„Brak połączenia z tablicą wyników”** (przy odrzuceniu zapisu: **„Nie udało się zapisać wyniku”**). Zawsze można wrócić Enterem / Esc / dotknięciem. W testach API jest zawsze mockowane, bez wywołań produkcyjnych.
 
 ## Początek gry
 

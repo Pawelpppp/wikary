@@ -15,12 +15,12 @@ class ScoresScene extends Phaser.Scene {
         this.headL = txt(this, 22, 54, '', 8, '#d8a640', { ox: 0, oy: 0 });
         this.headR = txt(this, 288, 54, '', 8, '#d8a640', { ox: 0, oy: 0 });
         this.lineTexts = [];
-        this.wait = txt(this, W / 2, 150, 'CZEKAJ...', 8, '#ffffff');
+        this.wait = txt(this, W / 2, 150, this.entry ? 'Zapisywanie…' : 'CZEKAJ...', 8, '#ffffff');
         this.note = txt(this, W / 2, 284, '', 8, '#ff8080');
         txt(this, W / 2, 300, IS_TOUCH ? 'DOTKNIJ, ABY WRÓCIĆ' : 'ENTER / ESC = POWRÓT', 8, '#c8b890');
 
         const back = () => {
-            if (this.leaving) return; this.leaving = true;
+            if (this.leaving) return; this.leaving = true;   // można wyjść w trakcie zapisu / czekania
             WikaryAudio.sfx('click'); this.scene.start('Title');
         };
         this.input.keyboard.on('keydown-ENTER', onKey(back));

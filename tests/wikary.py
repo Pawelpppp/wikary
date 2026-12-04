@@ -117,8 +117,8 @@ def drown_once(page):
 def install_scores_mock(page, rows=None, post_status=201, get_status=200, delay_ms=0):
     """Mock produkcyjnego API tablicy (page.route). Zapisuje wywołania w page.wikary_scores.
     Nigdy nie przepuszcza prawdziwego GET/POST. CORS nagłówki, żeby fetch z 127.0.0.1 przeszedł."""
-    st = {"rows": list(rows or []), "posts": [], "gets": [], "post_status": post_status,
-          "get_status": get_status, "delay_ms": delay_ms}
+    st = {"rows": list(rows or []), "posts": [], "gets": [], "healths": [], "post_status": post_status,
+          "get_status": get_status, "health_status": 200, "delay_ms": delay_ms}
     page.wikary_scores = st
     cors = {
         "Access-Control-Allow-Origin": "*",
@@ -131,11 +131,19 @@ def install_scores_mock(page, rows=None, post_status=201, get_status=200, delay_
         if urlparse(req.url).hostname != SCORES_HOST:
             route.fallback()
             return
-        if st["delay_ms"]:
-            time.sleep(st["delay_ms"] / 1000)
         if req.method == "OPTIONS":
             route.fulfill(status=204, headers=cors)
             return
+        path = urlparse(req.url).path.rstrip("/")
+        if req.method == "GET" and path.endswith("/api/health"):
+            st["healths"].append(req.url)               # rozgrzewka: bez opóźnienia (nie blokuje testów)
+            hs = st.get("health_status", 200)
+            body = {"status": "ok"} if hs == 200 else {"status": "error"}
+            route.fulfill(status=hs, headers={**cors, "Content-Type": "application/json"},
+                          body=json.dumps(body))
+            return
+        if st["delay_ms"]:
+            time.sleep(st["delay_ms"] / 1000)
         if req.method == "GET":
             st["gets"].append(req.url)
             if st["get_status"] != 200:
@@ -147,8 +155,12 @@ def install_scores_mock(page, rows=None, post_status=201, get_status=200, delay_
             return
         if req.method == "POST":
             st["posts"].append({"url": req.url, "body": req.post_data, "headers": req.headers})
-            if st["post_status"] != 201:
-                route.fulfill(status=st["post_status"], headers={**cors, "Content-Type": "text/plain"},
+            status = st["post_status"]
+            q = st.get("post_statuses")
+            if q:
+                status = q.pop(0)
+            if status != 201:
+                route.fulfill(status=status, headers={**cors, "Content-Type": "text/plain"},
                               body="Invalid data")
                 return
             try:
@@ -167,7 +179,7 @@ def install_scores_mock(page, rows=None, post_status=201, get_status=200, delay_
 
 
 def scores_log(page):
-    return getattr(page, "wikary_scores", {"rows": [], "posts": [], "gets": []})
+    return getattr(page, "wikary_scores", {"rows": [], "posts": [], "gets": [], "healths": []})
 
 
 def leaderboard(page):

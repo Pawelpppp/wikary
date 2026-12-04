@@ -35,7 +35,7 @@ Dźwięk generuje `src/audio.js` przez Web Audio; pliki audio nie są częścią
 
 Sterowanie klawiaturą i dotykiem jest obsługiwane w scenach oraz wspólnych narzędziach UI. `src/orientation.js` wykrywa pionową orientację urządzeń dotykowych, wstrzymuje grę i pokazuje komunikat o obróceniu telefonu. Szczegóły sterowania i ustawień znajdują się w README.
 
-`src/leaderboard.js` woła wspólne API (`CFG.leaderboard.url`, zawsze `?game=wikary`): POST wyniku, GET top 20, timeout przez `AbortController`. Ostatni nick zostaje w `localStorage` (`wikary_last_nick`). Przy błędzie sieci scena wyników pokazuje komunikat i pozwala wrócić; gra nie wisi.
+`src/leaderboard.js` woła wspólne API (`CFG.leaderboard.url`, zawsze `?game=wikary`): na starcie rozgrzewkowy GET `healthUrl` (bez blokowania ładowania), przy zapisie POST (20 s, jedno ponowienie przy 500 / sieci) i GET top 20. Ostatni nick zostaje w `localStorage` (`wikary_last_nick`). Przy błędzie sieci scena wyników pokazuje komunikat i pozwala wrócić, także w trakcie „Zapisywanie…”; gra nie wisi.
 
 ## Testy i publikacja
 

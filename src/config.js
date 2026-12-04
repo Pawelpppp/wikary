@@ -48,7 +48,9 @@ const CFG = {
 
     leaderboard: {                  // wspólna tablica (Azure); zawsze ?game=wikary (bez tego wynik idzie do Fibi Run)
         url: 'https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/scores?game=wikary',
-        timeoutMs: 5000,            // AbortController: po tym czasie 'Brak połączenia z tablicą wyników'
+        healthUrl: 'https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/health',  // rozgrzewka (200 ok / 503 error)
+        getTimeoutMs: 20000,        // AbortController na GET (zimny start Azure SQL ~15 s)
+        postTimeoutMs: 20000,       // AbortController na POST; jeden ponowiony przy 500 / sieci / timeout, nie przy 400
         max: 20,
         nickMax: 12,
         scoreMin: 0, scoreMax: 1000000,

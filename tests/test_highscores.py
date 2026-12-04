@@ -2,7 +2,7 @@
 import json
 import time
 
-from wikary import (finish_game, leaderboard, scores_log, start_level, type_nick, wait_js,
+from wikary import (finish_game, leaderboard, open_game, scores_log, start_level, type_nick, wait_js,
                     wait_scene)
 
 
@@ -78,8 +78,8 @@ def test_top20_view_from_title(game):
 
 
 def test_timeout_shows_error_and_can_leave(game):
-    game.evaluate("__wikary.CFG.leaderboard.timeoutMs=250")
-    game.wikary_scores["delay_ms"] = 2000
+    game.evaluate("__wikary.CFG.leaderboard.getTimeoutMs=200")
+    game.wikary_scores["delay_ms"] = 800
     game.keyboard.press("ArrowDown")
     game.keyboard.press("Enter")
     assert wait_scene(game, "Scores")
@@ -113,7 +113,52 @@ def test_post_400_is_graceful_and_list_still_shown(game):
     text = " ".join(scores_text(game))
     assert "Nie udało się zapisać wyniku" in text
     assert "INNY" in text
-    assert scores_log(game)["posts"], "POST miał pójść (i dostać 400)"
+    assert len(scores_log(game)["posts"]) == 1, "400 nie jest ponawiane"
+
+
+def test_warmup_fires_on_load(game):
+    healths = scores_log(game)["healths"]
+    assert healths and all("/api/health" in u for u in healths), healths
+    assert game.evaluate("Leaderboard.scoresUrl()").count("game=wikary") == 1
+
+
+def test_warmup_failure_is_silent(page, base_url):
+    page.wikary_scores["health_status"] = 503
+    open_game(page, base_url)
+    healths = scores_log(page)["healths"]
+    assert healths and "/api/health" in healths[0], healths
+    # brak console.error sprawdza conftest (503 health jest po cichu, tylko console.debug)
+
+
+def test_post_retries_once_after_500_then_succeeds(game):
+    game.wikary_scores["post_statuses"] = [500, 201]
+    start_level(game)
+    game.evaluate("__wikary.GS.lives=3; __wikary.GS.score=777; __wikary.GS.timeMs=12000")
+    finish_game(game)
+    game.evaluate("__wikary.GS.score=777; __wikary.GS.timeMs=12000")
+    type_nick(game, "RETRY")
+    game.keyboard.press("Enter")
+    assert wait_scene(game, "Scores", 3)
+    wait_js(game, "!__wikary.game.scene.getScene('Scores').wait", 5)
+    assert len(scores_log(game)["posts"]) == 2
+    assert json.loads(scores_log(game)["posts"][1]["body"])["nick"] == "RETRY"
+    sc = game.evaluate("(()=>{const s=__wikary.game.scene.getScene('Scores'); return {hl:s.highlight, nick:s.rows[s.highlight]&&s.rows[s.highlight].nick}})()")
+    assert sc["hl"] >= 0 and sc["nick"] == "RETRY", sc
+    assert "Nie udało się zapisać" not in " ".join(scores_text(game))
+
+
+def test_saving_label_and_can_leave_during_post(game):
+    game.wikary_scores["delay_ms"] = 1500
+    start_level(game)
+    game.evaluate("__wikary.GS.lives=3")
+    finish_game(game)
+    type_nick(game, "WAIT")
+    game.keyboard.press("Enter")
+    assert wait_scene(game, "Scores", 3)
+    label = game.evaluate("(__wikary.game.scene.getScene('Scores').wait||{}).text")
+    assert label == "Zapisywanie…", label
+    game.keyboard.press("Escape")
+    assert wait_scene(game, "Title", 3)
 
 
 def test_skip_does_not_post(game):

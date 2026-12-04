@@ -1,14 +1,14 @@
 'use strict';
 /* Wspólna tablica wyników (GET/POST CFG.leaderboard.url, zawsze ?game=wikary).
    Wzorzec jak w Fibi Run: po wpisaniu nicku POST, potem GET top 20; przy błędzie sieci
-   albo przekroczeniu timeoutMs gra nie wisi (AbortController) i pokazuje komunikat.
+   albo przekroczeniu timeout gra nie wisi (AbortController) i pokazuje komunikat.
+   Na starcie: ogień w powietrze GET healthUrl (rozgrzewka śpiącego Azure SQL), bez czekania i bez cache.
    Ostatni nick zostaje w localStorage (wikary_last_nick). */
 const Leaderboard = (function () {
     const NICK_KEY = 'wikary_last_nick';
     const cfg = () => (typeof CFG !== 'undefined' && CFG.leaderboard) ? CFG.leaderboard : {};
     const MAX = () => cfg().max || 20;
     const NICK_MAX = () => cfg().nickMax || 12;
-
     const sanitize = (s) => String(s || '').toLocaleUpperCase('pl-PL').replace(/[^A-Z0-9ĄĆĘŁŃÓŚŹŻ \-]/g, '').slice(0, NICK_MAX());
 
     function lastNick() { try { return sanitize(localStorage.getItem(NICK_KEY) || ''); } catch (e) { return ''; } }
@@ -62,37 +62,75 @@ const Leaderboard = (function () {
         return u.toString();
     }
 
+    function timeoutMs(method) {
+        const C = cfg();
+        if (method === 'POST') return C.postTimeoutMs || C.timeoutMs || 20000;
+        return C.getTimeoutMs || C.timeoutMs || 20000;
+    }
+
     function request(method, body) {
-        const C = cfg(), ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), C.timeoutMs || 5000);
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs(method));
         const opt = { method: method, headers: { Accept: 'application/json' }, signal: ctrl.signal };
         if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
         return fetch(scoresUrl(), opt).finally(() => clearTimeout(t));
     }
 
-    function list() {
-        return request('GET').then(r => {
+    /** jedno ponowienie przy HTTP 500, błędzie sieci albo timeout; bez ponawiania przy 400 */
+    function requestRetry(method, body) {
+        return request(method, body).then(r => {
+            if (r.status === 500) {
+                if (typeof console !== 'undefined' && console.debug) console.debug('leaderboard', method, '500, retry');
+                return request(method, body);
+            }
+            return r;
+        }, err => {
+            if (typeof console !== 'undefined' && console.debug) console.debug('leaderboard', method, 'retry', err && (err.name || err.message));
+            return request(method, body);
+        });
+    }
+
+    function fetchList(retry) {
+        const req = retry ? requestRetry('GET') : request('GET');
+        return req.then(r => {
             if (!r.ok) { const err = new Error('http'); err.status = r.status; throw err; }
             return r.json();
-        }).then(raw => ({ rows: parseList(raw), error: null }))
-          .catch(() => ({ rows: [], error: 'net' }));
+        }).then(raw => ({ rows: parseList(raw), error: null }));
+    }
+
+    function list() {
+        return fetchList(true).catch(() => ({ rows: [], error: 'net' }));
     }
 
     function submit(entry) {
         const e = pack(entry && entry.nick, entry && entry.score, entry && entry.time_ms);
         rememberNick(e.nick);
-        return request('POST', e).then(r => {
-            if (r.status === 201 || r.ok) return list().then(res => Object.assign({ posted: e }, res));
+        return requestRetry('POST', e).then(r => {
+            if (r.status === 201 || r.ok) return fetchList(true).then(res => Object.assign({ posted: e }, res));
             const err = new Error('http'); err.status = r.status; throw err;
-        }).then(res => res.posted ? res : Object.assign({ posted: e }, res))
-          .catch((err) => list().then(res => Object.assign({}, res, {
-              posted: e, error: (err && err.status === 400) ? 'save' : 'net',
-          })));
+        }).catch((err) => list().then(res => Object.assign({}, res, {
+            posted: e, error: (err && err.status === 400) ? 'save' : 'net',
+        })));
     }
+
+    /** ogień w powietrze na starcie: GET healthUrl budzi API, nie blokuje ładowania, błędy tylko console.debug */
+    function warmup() {
+        const url = (cfg().healthUrl || '').trim();
+        if (!url) return;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs('GET'));
+        const dbg = (m) => { if (typeof console !== 'undefined' && console.debug) console.debug('leaderboard health', m); };
+        fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, signal: ctrl.signal })
+            .then(r => { dbg(r.status); })
+            .catch(err => { dbg(err && (err.name || err.message)); })
+            .finally(() => clearTimeout(t));
+    }
+
+    warmup();                       // od razu po załadowaniu skryptu (przed Boot / Phaser.Game)
 
     return {
         get MAX() { return MAX(); },
         get NICK_MAX() { return NICK_MAX(); },
-        sanitize, lastNick, rememberNick, fmt, fmtMs, clampScore, clampTime, pack, sort, parseList, highlightIndex, scoresUrl, list, submit,
+        sanitize, lastNick, rememberNick, fmt, fmtMs, clampScore, clampTime, pack, sort, parseList, highlightIndex, scoresUrl, list, submit, warmup,
     };
 })();
