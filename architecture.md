@@ -37,6 +37,8 @@ Sterowanie klawiaturą i dotykiem jest obsługiwane w scenach oraz wspólnych na
 
 `src/leaderboard.js` woła wspólne API (`CFG.leaderboard.url`, zawsze `?game=wikary`): na starcie rozgrzewkowy GET `healthUrl` (bez blokowania ładowania), przy zapisie POST (20 s, jedno ponowienie przy 500 / sieci) i GET top 20. Ostatni nick zostaje w `localStorage` (`wikary_last_nick`). Przy błędzie sieci scena wyników pokazuje komunikat i pozwala wrócić, także w trakcie „Zapisywanie…”; gra nie wisi.
 
+`src/gametime.js` wysyła jeden raport czasu sesji (`CFG.gametime.url`, zawsze `?game=wikary`): start przy załadowaniu strony, POST przy scenie Nick albo przy `pagehide` / `visibilitychange=hidden` (co pierwsze; `fetch` keepalive albo `sendBeacon`, `text/plain`). Nowa sesja tylko przy starcie nowej gry po już wysłanym raporcie. Błędy są po cichu.
+
 ## Testy i publikacja
 
 Testy w `tests/` używają pytest, pytest-playwright i Chromium do sprawdzania gry end-to-end, w tym scen, sterowania dotykowego, orientacji, zasobów i błędów konsoli. `tests/ci-workflow-example.yml` jest przykładową konfiguracją, a nie aktywnym workflow. README opisuje uruchamianie testów i serwera lokalnego.

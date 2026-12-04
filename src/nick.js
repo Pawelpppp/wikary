@@ -5,6 +5,7 @@ class NickScene extends Phaser.Scene {
     create(data) {
         const W = CFG.W;
         this.result = (data && data.result) || 'over';
+        try { GameTime.report('end'); } catch (e) { /* czas gry nie może zepsuć sceny */ }
         this.nick = Leaderboard.lastNick(); this.saved = false; this.textInput = true;   // M i F wpisują litery, a nie przełączają
         bindGlobalKeys(this);
         cornerButtons(this);

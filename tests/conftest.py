@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from wikary import SCORES_HOST, install_scores_mock
+from wikary import SCORES_HOST, install_gametime_mock, install_scores_mock
 
 REPO = Path(__file__).resolve().parent.parent
 ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
@@ -94,7 +94,20 @@ def attach_guard(page, errors, base_url):
 
     page.route("**/*", route)
     install_scores_mock(page)                           # nigdy nie wołamy produkcyjnego API (GET/POST mock)
-    page.add_init_script("try { if (!sessionStorage.getItem('__wk_clean')) { localStorage.removeItem('wikary_last_nick'); sessionStorage.setItem('__wk_clean', '1'); } } catch (e) {}")
+    install_gametime_mock(page)                         # /api/gametime też tylko mock (backend może 404)
+    page.add_init_script("""try {
+        if (!window.__wikaryBeacons) {
+            window.__wikaryBeacons = [];
+            navigator.sendBeacon = function (url, data) {
+                try { window.__wikaryBeacons.push({ url: String(url), data: data == null ? '' : String(data) }); } catch (e) {}
+                return true;                            // nie wysyłamy naprawdę
+            };
+        }
+        if (!sessionStorage.getItem('__wk_clean')) {
+            localStorage.removeItem('wikary_last_nick');
+            sessionStorage.setItem('__wk_clean', '1');
+        }
+    } catch (e) {}""")
 
 
 @pytest.fixture(autouse=True)

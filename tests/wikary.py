@@ -182,6 +182,47 @@ def scores_log(page):
     return getattr(page, "wikary_scores", {"rows": [], "posts": [], "gets": [], "healths": []})
 
 
+def install_gametime_mock(page, status=204):
+    """Mock POST /api/gametime (ten sam host co tablica). Nigdy nie przepuszcza prawdziwego żądania.
+    Rejestrowany po mocku tablicy, żeby przejąć ścieżkę wcześniej (LIFO)."""
+    st = {"posts": [], "status": status}
+    page.wikary_gametime = st
+    cors = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    }
+
+    def handle(route):
+        req = route.request
+        if urlparse(req.url).hostname != SCORES_HOST:
+            route.fallback()
+            return
+        path = urlparse(req.url).path.rstrip("/")
+        if not path.endswith("/api/gametime"):
+            route.fallback()
+            return
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors)
+            return
+        if req.method == "POST":
+            st["posts"].append({"url": req.url, "body": req.post_data, "headers": dict(req.headers)})
+            route.fulfill(status=st["status"], headers=cors, body="")
+            return
+        route.fulfill(status=404, headers=cors, body="")
+
+    page.route(f"**/{SCORES_HOST}/**", handle)
+    return st
+
+
+def gametime_log(page):
+    return getattr(page, "wikary_gametime", {"posts": []})
+
+
+def beacons(page):
+    return page.evaluate("window.__wikaryBeacons || []")
+
+
 def leaderboard(page):
     """Aktualna tablica z mocka (testy nigdy nie czytają produkcyjnego API)."""
     st = scores_log(page)

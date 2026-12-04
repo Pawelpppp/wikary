@@ -25,7 +25,7 @@
                 game, GS, CFG, LEVELS,
                 scene: () => game.scene.getScenes(true).map(s => s.scene.key),
                 level: () => game.scene.getScene('Level'),
-                Analytics, Difficulty, diffScene: () => game.scene.getScene('Difficulty'), devScene: () => game.scene.getScene('DevStart'), DEV,
+                Analytics, GameTime, Difficulty, diffScene: () => game.scene.getScene('Difficulty'), devScene: () => game.scene.getScene('DevStart'), DEV,
                 setMeter: (v) => { GS.meter = v; },
                 giveCross: () => { GS.hasCross = true; },
                 giveFire: () => { GS.hasFire = true; },

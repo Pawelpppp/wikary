@@ -120,6 +120,9 @@ Działa jak w Fibi Run:
 - Wyniki idą na **wspólną tablicę** (Azure Function, ten sam host co Fibi Run, ale **zawsze** z `?game=wikary` — bez tego wynik wpada do Fibi Run). Po zapisaniu nicku gra robi POST `{nick, score, time_ms}`, potem GET i pokazuje 20 najlepszych (więcej punktów, przy remisie krótszy czas). Ostatni nick zostaje w `localStorage` (`wikary_last_nick`).
 - Adres i limity czasu są w `CFG.leaderboard` (`url`, `healthUrl`, `getTimeoutMs` / `postTimeoutMs` = 20 s, `AbortController`). Przy starcie gry idzie w tle rozgrzewkowy GET na `healthUrl` (budzi śpiące Azure SQL, nie blokuje ładowania, błędy są po cichu). Zapis przy HTTP 500 albo błędzie sieci jest ponawiany raz (przy 400 nie). Widać **„Zapisywanie…”**; gdy API nie odpowiada — **„Brak połączenia z tablicą wyników”** (przy odrzuceniu zapisu: **„Nie udało się zapisać wyniku”**). Zawsze można wrócić Enterem / Esc / dotknięciem. W testach API jest zawsze mockowane, bez wywołań produkcyjnych.
 
+## Czas gry
+Sesja liczy się od załadowania strony. Jeden POST na sesję (wejście na ekran nicku albo schowanie / zamknięcie strony, co pierwsze) idzie na `CFG.gametime.url` (`?game=wikary`): przy końcu gry `fetch` z `keepalive`, przy wyjściu `sendBeacon` — oba jako `text/plain` (bez preflightu CORS). Sesje krótsze niż 1 s są pomijane; błędy są ciche (backend może zwracać 404). Nowa sesja zaczyna się dopiero przy starcie nowej gry, gdy poprzednia została już wysłana. `device_id` (losowy, np. UUID) jest w `localStorage` (`wikary_device_id`).
+
 ## Początek gry
 
 ### Intro (cutscenka, sterowanie zablokowane, można pominąć Spacją)

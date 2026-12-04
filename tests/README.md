@@ -31,6 +31,7 @@ Przydatne opcje pytest-playwright: `--headed` (widoczna przeglądarka), `--brows
 | `conftest.py` | serwer lokalny / `--base-url`, pilnowanie błędów, zrzuty przy porażce |
 | `wikary.py` | funkcje pomocnicze (start poziomu, teleport, stan gry) |
 | `test_title.py` | ekran tytułowy, wersja, dopasowanie 568×320, wyciszanie M, menu |
+| `test_gametime.py` | czas gry (API mockowane, `sendBeacon` nadpisany w init script, nigdy produkcja): jeden POST przy końcu gry (scena Nick, `fetch` text/plain), jeden `sendBeacon` przy `visibilitychange=hidden`, brak podwójnej wysyłki, pominięcie sesji < 1 s, cichy błąd (HTTP 404) |
 | `test_highscores.py` | tablica wyników (API mockowane, nigdy produkcja): pusta lista (GET `?game=wikary`), sanityzacja nicku, clamp czasu/punktów, sortowanie i limit 20, zapis z polską literą (POST + podświetlenie), podgląd top 20 z tytułu, timeout i HTTP 500 (komunikat, można wrócić), HTTP 400 przy zapisie (bez ponowienia), pominięcie nicku bez POST, rozgrzewka GET `/api/health` przy starcie (cichy błąd), ponowienie POST po 500, „Zapisywanie…” i wyjście w trakcie |
 | `test_intro.py` | start intro, Enter w dialogach, pomijanie Spacją |
 | `test_level1.py` | ruch, kamera, rzeka (utonięcie, zwykły skok, salto), krzyż, wrogowie, dojście do kościoła (przejście do sceny Church) |

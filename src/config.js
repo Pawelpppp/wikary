@@ -59,6 +59,12 @@ const CFG = {
         errorSave: 'Nie udało się zapisać wyniku',
     },
 
+    gametime: {                     // czas gry (WGD-8): jeden raport na sesję; zawsze ?game=wikary
+        url: 'https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/gametime?game=wikary',
+        minSeconds: 1,
+        maxSeconds: 86400,          // duration_seconds clamp 1..86400; sesje < minSeconds nie są wysyłane
+    },
+
     difficulty: {                   // wybór przed nową grą (ekran po tytule); ostatni wybór w localStorage
         default: 'normal', storageKey: 'wikary_difficulty',
         order: ['easy', 'normal', 'hard'],
